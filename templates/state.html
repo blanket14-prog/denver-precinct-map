@@ -768,7 +768,7 @@
     if (chamber !== "senate" || !cycle) { box.hidden = true; return; }
     var up = cycle.up[String(d)], pv = cycle.pres2024[String(d)];
     document.getElementById("dNext").textContent = "November " + up +
-      (pv != null ? " \u00b7 2024 president here: " + pvText(pv) : "");
+      (pv != null ? " \u00b7 district voted " + pvText(pv) + " for president in 2024" : "");
     // A senator-elect is already named in the election line above.
     document.getElementById("dNextNote").hidden = true;
     box.hidden = false;
@@ -1178,7 +1178,8 @@
     var sub = document.createElement("span"); sub.className = "sub2"; sub.textContent = lastText(d);
     who.appendChild(nm); who.appendChild(sub);
     var p = document.createElement("span"); p.className = "pv " + (pv >= 0 ? "d" : "r");
-    p.textContent = pvText(pv).replace("Harris ", "D").replace("Trump ", "R");
+    p.textContent = "Pres. " + pvText(pv).replace("Harris ", "D").replace("Trump ", "R");
+    p.title = "District vote for president, 2024: " + pvText(pv);
     b.appendChild(sd); b.appendChild(who); b.appendChild(p);
     return b;
   }
@@ -1206,7 +1207,8 @@
     hold.forEach(function (d) { tg.appendChild(targetRow(d)); });
     var foot = document.createElement("div");
     foot.className = "foot";
-    foot.textContent = "D/R + points: 2024 presidential margin inside the district. " +
+    foot.textContent = "Pres. D/R + points (right): how the district voted for president in 2024, " +
+      "not the senator's own race, which is the \"won by\" line under each name. " +
       "Holders as of January 2027; 2026 results unofficial until Nov 30.";
     tg.appendChild(foot);
   }

@@ -606,3 +606,7 @@ whose ten-digit codes carry the Senate district in digits 2-3.
 
 Also: Denver's city and county limits are now drawn in blue on every
 statewide view (data/denver_outline.geojson).
+
+v54: the flip-target list labels the right-hand number "Pres." (the district's 2024
+presidential margin) so it is not read as the senator's own race margin, and the
+Senate card says "district voted Harris +0.7 for president in 2024".

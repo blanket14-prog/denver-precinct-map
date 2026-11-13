@@ -584,3 +584,25 @@ Directors page rather than that service, which still lists Vince Buzek in J.
 Built by `tools/build_rtd.py`; populations from Maps/Scripts/rtd_overlap.py.
 
 Also fixed: on a phone, the collapsed panel kept showing the chamber buttons.
+
+## Senate cycle: seats up in 2028 and 2030 (v53)
+
+On the Senate view, a "Next election" row filters to the seats up in 2028 or
+2030. Seats not up that year fade; the rest are shaded by the party that holds
+them from January 2027 (or by margin, with By margin on). A panel lists the
+Republican seats up that year ranked by the 2024 presidential vote inside the
+district (flip targets, most Harris-leaning first) and the Democratic seats
+closest first (seats to defend); each row zooms to the district. Every Senate
+card now shows when the seat is next on the ballot and the 2024 presidential
+margin in the district.
+
+Classes: the 17 seats elected in 2026 are up in 2030; the 18 elected in 2024
+are up in 2028, including the four (17, 21, 29, 31) filled by special election
+in 2026 for the rest of a 2024 term. Senate results for the 21 seats on the
+2026 ballot are AP-called and unofficial until certified on Nov 30, 2026.
+Built by `tools/build_senate_cycle.py` into `data/senate_cycle.json` and
+`data/results.json`. The presidential margins come from the 2024 precinct file,
+whose ten-digit codes carry the Senate district in digits 2-3.
+
+Also: Denver's city and county limits are now drawn in blue on every
+statewide view (data/denver_outline.geojson).

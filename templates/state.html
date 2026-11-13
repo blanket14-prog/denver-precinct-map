@@ -149,6 +149,28 @@
   .detail .also[hidden]{display:none}
   .detail .note.warn{color:#9a5a12}
   #shade button{padding-left:4px;padding-right:4px}
+  .cyclewrap[hidden], .targets[hidden]{display:none}
+  .cyclehead{padding:0 15px 5px;font-size:11px;letter-spacing:.06em;
+    text-transform:uppercase;color:var(--muted)}
+  #cycle button{padding-left:3px;padding-right:3px;white-space:nowrap}
+  .targets{margin:0 15px 12px;border:1px solid var(--line);border-radius:8px;
+    max-height:300px;overflow-y:auto;font-size:12px}
+  .targets h3{margin:0;padding:7px 10px 4px;font-size:11px;letter-spacing:.06em;
+    text-transform:uppercase;color:var(--muted);font-weight:600;background:#fbfcfd;
+    position:sticky;top:0}
+  .targets button{display:flex;align-items:center;gap:8px;width:100%;padding:5px 10px;
+    font:inherit;text-align:left;color:var(--ink);background:none;border:0;cursor:pointer;
+    border-top:1px solid #f0f2f5}
+  .targets button:hover{background:var(--wash)}
+  .targets .sd{font-weight:650;min-width:38px;font-variant-numeric:tabular-nums}
+  .targets .who2{flex:1;min-width:0}
+  .targets .nm2, .targets .sub2{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .targets .sub2{font-size:11px;color:var(--muted)}
+  .targets .pv{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+  .targets .pv.d{color:#2c5d9c}.targets .pv.r{color:#a8433a}
+  .targets .foot{padding:6px 10px 8px;color:var(--muted);font-size:11px;line-height:1.35;
+    border-top:1px solid #f0f2f5}
+  .detail #dNext{font-weight:500;white-space:normal;max-width:260px}
   .mlegend{padding:0 15px 12px;font-size:11px;color:var(--muted)}
   .mlegend[hidden]{display:none}
   .mlegend .mhead{margin-bottom:5px}
@@ -251,6 +273,11 @@
       gap:2px 10px;font-size:12px;color:var(--muted)}
     .detail #dSinceBox{display:flex;align-items:baseline;gap:5px}
     .detail #dElectBox{flex-basis:100%}
+    .detail #dNextBox{flex-basis:100%}
+    .detail #dNextBox[hidden]{display:none}
+    .detail #dNextBox > .lbl{display:block;font-size:11px}
+    .detail #dNext{font-size:12px;color:var(--ink);max-width:none}
+    .targets{max-height:34vh}
     .detail #dInBox{flex-basis:100%}
     .detail #dInBox[hidden]{display:none}
     .detail #dInBox > .lbl{display:none}
@@ -318,6 +345,15 @@
     <button type="button" data-mode="party" aria-pressed="false">By party</button>
     <button type="button" data-mode="margin" aria-pressed="false">By margin</button>
   </div>
+  <div class="cyclewrap" id="cycleWrap" hidden>
+    <div class="cyclehead">Next election</div>
+    <div class="chamber" id="cycle">
+      <button type="button" data-up="all" class="on" aria-pressed="true">All seats</button>
+      <button type="button" data-up="2028" aria-pressed="false">Up in 2028</button>
+      <button type="button" data-up="2030" aria-pressed="false">Up in 2030</button>
+    </div>
+  </div>
+  <div class="targets" id="targets" hidden></div>
   <div class="legend" id="legend" hidden>
     <span><i style="background:#5b8fc9"></i><span id="legD">Democrat</span></span>
     <span><i style="background:#d4786f"></i><span id="legR">Republican</span></span>
@@ -368,6 +404,11 @@
     <div class="who" id="dInBox" hidden>
       <div class="lbl" id="dInLbl">Districts</div>
       <div class="name" id="dIn"></div>
+    </div>
+    <div class="who" id="dNextBox" hidden>
+      <div class="lbl">Next on the ballot</div>
+      <div class="name" id="dNext"></div>
+      <div class="note" id="dNextNote" hidden></div>
     </div>
     <div class="who" id="dSinceBox" hidden>
       <div class="lbl">In this seat since</div>
@@ -478,6 +519,18 @@
   map.getPane("dsel").style.pointerEvents = "none";
 
   // A looked-up address is pinned above everything, numbers included.
+  // Denver's city and county limits, in blue, on every view: the frame of
+  // reference for everyone using this map.
+  map.createPane("denverLine");
+  map.getPane("denverLine").style.zIndex = 455;
+  map.getPane("denverLine").style.pointerEvents = "none";
+  fetch("{{ denver_url }}").then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (g) {
+      if (!g) return;
+      L.geoJSON(g, { pane: "denverLine", interactive: false,
+                     style: { color: "#1d5fd1", weight: 2.4, opacity: .95, fill: false } }).addTo(map);
+    }).catch(function () {});
+
   map.createPane("dpin");
   map.getPane("dpin").style.zIndex = 470;
   map.getPane("dpin").style.pointerEvents = "none";
@@ -519,7 +572,16 @@
     return 4;
   }
 
+  function filtering() { return chamber === "senate" && upFilter !== "all" && !!cycle; }
+  function isUp(d) { return !filtering() || String(cycle.up[String(d)]) === upFilter; }
+  // From January 2027 the 2026 winners hold their seats; when the map is
+  // being used to pick targets, that is the holder that matters.
+  function holder(d) {
+    if (chamber === "senate" && cycle && cycle.jan2027) return cycle.jan2027[String(d)] || null;
+    return null;
+  }
   function partyOf(d) {
+    if (filtering()) { var h = holder(d); return h ? h[1] : null; }
     if (isCounty()) { var r = resultFor(d); return r ? r.party : null; }
     var row = members && members[chamber] && members[chamber][String(d)];
     return row ? row[1] : null;
@@ -530,7 +592,7 @@
       var ramp = r && RAMP[r.party];
       return ramp ? ramp[marginStep(r)] : NO_PARTY;
     }
-    if (shadeMode !== "party" || isRtd()) return FILL[(p.c != null ? p.c : p.d) % FILL.length];
+    if ((shadeMode !== "party" && !filtering()) || isRtd()) return FILL[(p.c != null ? p.c : p.d) % FILL.length];
     return PARTY_FILL[partyOf(p.d)] || NO_PARTY;
   }
 
@@ -546,9 +608,14 @@
   // a blue seam between two reds that reads as a third colour. In those
   // modes the borders are white, the usual choropleth convention, which
   // separates two neighbours of the same shade without competing with them.
-  function shaded() { return !isRtd() && (shadeMode === "party" || shadeMode === "margin"); }
+  function shaded() { return !isRtd() && (shadeMode === "party" || shadeMode === "margin" || filtering()); }
 
   var BASE = function (p) {
+    var b = baseStyle(p);
+    if (!isUp(p.d)) { b.fillColor = "#cfd6dd"; b.fillOpacity = outlinesOnly ? .06 : .18; }
+    return b;
+  };
+  function baseStyle(p) {
     if (outlinesOnly) {
       return { color: "#13406b", weight: 2, opacity: .9,
                fillColor: fillFor(p), fillOpacity: fillAlpha() };
@@ -558,7 +625,7 @@
           fillColor: fillFor(p), fillOpacity: fillAlpha() }
       : { color: "#2f6fa8", weight: 1, opacity: .85,
           fillColor: fillFor(p), fillOpacity: fillAlpha() };
-  };
+  }
   function HOVER() {
     if (outlinesOnly) return { color: "#13406b", weight: 3.2, opacity: 1, fillOpacity: .26 };
     return shaded()
@@ -648,6 +715,10 @@
   var ALL = ["house", "senate", "congress", "counties", "rtd"];
   var cache = {};              // chamber -> {layers, labels, marks, byNum, home}
   var members = null;          // {house:{d:[name,party,note?]}, senate:{...}}
+  // Senate cycle: which seats are up in 2028 and 2030, who holds each from
+  // January 2027, and the 2024 presidential vote in every district.
+  var cycle = null;
+  var upFilter = "all";        // "all" | "2028" | "2030" (Senate only)
   var layers = null, labels = null, labelMarks = [], byNum = {};
   var picked = null, home = null;
 
@@ -688,7 +759,23 @@
 
   // ---- detail bar ---------------------------------------------------------
 
+  function pvText(m) {
+    if (m == null) return "";
+    return (m >= 0 ? "Harris +" : "Trump +") + Math.abs(m).toFixed(1);
+  }
+  function fillNext(d) {
+    var box = document.getElementById("dNextBox");
+    if (chamber !== "senate" || !cycle) { box.hidden = true; return; }
+    var up = cycle.up[String(d)], pv = cycle.pres2024[String(d)];
+    document.getElementById("dNext").textContent = "November " + up +
+      (pv != null ? " \u00b7 2024 president here: " + pvText(pv) : "");
+    // A senator-elect is already named in the election line above.
+    document.getElementById("dNextNote").hidden = true;
+    box.hidden = false;
+  }
+
   function fillMember(d) {
+    fillNext(d);
     fillAddr(d);
     fillFace(d);
     fillSince(d);
@@ -790,14 +877,22 @@
       var by = r.margin < 1
         ? lead.toLocaleString() + (lead === 1 ? " vote" : " votes")
         : r.margin.toFixed(1) + " points";
-      text = "Won by " + by + " over " + r.runner + ", " + r.year;
+      text = "Won by " + by + " over " + r.runner + ", " + r.year +
+             (r.year === 2026 ? " (unofficial)" : "");
     }
     document.getElementById("dElect").textContent = text;
 
     // In a dozen seats the winner has since resigned and an appointee holds
     // the seat. Say whose margin this is rather than lending it to them.
     var row = members && members[chamber] && members[chamber][String(d)];
-    if (row && surname(row[0]) !== surname(r.winner)) {
+    if (r.year === 2026 && row && surname(row[0]) !== surname(r.winner)) {
+      noteEl.textContent = r.winner + " takes office in January 2027." +
+                           (r.special ? " Special election for the rest of the term." : "");
+      noteEl.hidden = false;
+    } else if (r.special) {
+      noteEl.textContent = "Special election for the rest of the term, after an appointment.";
+      noteEl.hidden = false;
+    } else if (row && surname(row[0]) !== surname(r.winner)) {
       noteEl.textContent = r.winner + " won it; " + row[0] +
                            " was later appointed to the seat.";
       noteEl.hidden = false;
@@ -996,6 +1091,14 @@
 
   function partyCounts() {
     var m = (members && members[chamber]) || {}, c = {};
+    if (filtering()) {
+      Object.keys(cycle.up).forEach(function (d) {
+        if (!isUp(d)) return;
+        var k = partyOf(d) || "?";
+        c[k] = (c[k] || 0) + 1;
+      });
+      return c;
+    }
     if (isCounty()) {
       Object.keys(byNum).forEach(function (d) {
         var k = partyOf(d) || "?";
@@ -1019,12 +1122,14 @@
     if (!mlegend.hidden) {
       document.getElementById("mfoot").textContent = {
         house: "Last general election: November 2024 for every House seat.",
-        senate: "Last general election: 2024 for 18 Senate seats, 2022 for the other 17.",
+        senate: "Last general election: November 2026 for 21 Senate seats (unofficial until " +
+                "certified Nov 30), 2024 for the other 14.",
         congress: "Last general election: November 2024 for all eight seats.",
         counties: "2024 presidential vote in each county, Harris against Trump."
       }[chamber];
     }
-    legend.hidden = shadeMode !== "party";
+    syncCycle();
+    legend.hidden = !(shadeMode === "party" || (filtering() && shadeMode !== "margin"));
     if (legend.hidden) return;
     var c = partyCounts();
     document.getElementById("legD").textContent =
@@ -1032,6 +1137,85 @@
     document.getElementById("legR").textContent =
       (isCounty() ? "Trump " : "Republican ") + (c.R || 0);
   }
+
+  // ---- Senate: seats up in 2028 / 2030, and where to look for flips ------
+  // Ranked by the 2024 presidential vote inside the district, the best single
+  // measure of how a seat leans that every district has. Republican seats
+  // that leaned Harris, or nearly did, head the list; Democratic seats that
+  // leaned Trump, or nearly did, are the ones to defend.
+  var cycleBtns = Array.prototype.slice.call(document.querySelectorAll("#cycle button"));
+  cycleBtns.forEach(function (b) {
+    b.addEventListener("click", function () {
+      upFilter = b.getAttribute("data-up");
+      cycleBtns.forEach(function (x) {
+        var on = x === b;
+        x.classList.toggle("on", on);
+        x.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      syncLegend();
+      restyle();
+      if (picked) fillMember(picked.feature.properties.d);
+      track("senate_cycle", { up: upFilter });
+    });
+  });
+
+  function lastText(d) {
+    var r = results && results.senate && results.senate[String(d)];
+    if (!r) return "";
+    if (r.uncontested) return "unopposed " + r.year;
+    return "won " + r.year + " by " + r.margin.toFixed(1);
+  }
+
+  function targetRow(d) {
+    var h = holder(d) || ["?", "?"], pv = cycle.pres2024[String(d)];
+    var b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("data-d", d);
+    b.title = h[0] + " (" + h[1] + "), " + lastText(d);
+    var sd = document.createElement("span"); sd.className = "sd"; sd.textContent = "SD" + d;
+    var who = document.createElement("span"); who.className = "who2";
+    var nm = document.createElement("span"); nm.className = "nm2"; nm.textContent = h[0] + " (" + h[1] + ")";
+    var sub = document.createElement("span"); sub.className = "sub2"; sub.textContent = lastText(d);
+    who.appendChild(nm); who.appendChild(sub);
+    var p = document.createElement("span"); p.className = "pv " + (pv >= 0 ? "d" : "r");
+    p.textContent = pvText(pv).replace("Harris ", "D").replace("Trump ", "R");
+    b.appendChild(sd); b.appendChild(who); b.appendChild(p);
+    return b;
+  }
+
+  function syncCycle() {
+    var wrap = document.getElementById("cycleWrap");
+    var tg = document.getElementById("targets");
+    wrap.hidden = chamber !== "senate" || !cycle;
+    tg.hidden = !filtering();
+    if (tg.hidden) return;
+    tg.textContent = "";
+    var up = Object.keys(cycle.up).filter(function (d) { return isUp(d); }).map(Number);
+    var pv = function (d) { return cycle.pres2024[String(d)]; };
+    var flip = up.filter(function (d) { return (holder(d) || [])[1] === "R"; })
+                 .sort(function (a, b) { return pv(b) - pv(a); });
+    var hold = up.filter(function (d) { return (holder(d) || [])[1] === "D"; })
+                 .sort(function (a, b) { return pv(a) - pv(b); });
+    var h3 = document.createElement("h3");
+    h3.textContent = "Flip targets \u00b7 " + flip.length + " R seats up in " + upFilter;
+    tg.appendChild(h3);
+    flip.forEach(function (d) { tg.appendChild(targetRow(d)); });
+    h3 = document.createElement("h3");
+    h3.textContent = "Defend \u00b7 " + hold.length + " D seats, closest first";
+    tg.appendChild(h3);
+    hold.forEach(function (d) { tg.appendChild(targetRow(d)); });
+    var foot = document.createElement("div");
+    foot.className = "foot";
+    foot.textContent = "D/R + points: 2024 presidential margin inside the district. " +
+      "Holders as of January 2027; 2026 results unofficial until Nov 30.";
+    tg.appendChild(foot);
+  }
+  document.getElementById("targets").addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("button[data-d]") : null;
+    if (!b) return;
+    var lyr = byNum[+b.getAttribute("data-d")];
+    if (lyr) { show(lyr); say("Showing " + nameOf(chamber, +b.getAttribute("data-d")) + "."); }
+  });
 
   var shadeBtns = Array.prototype.slice.call(
     document.querySelectorAll("#shade button"));
@@ -1367,8 +1551,11 @@
           .then(function (res) { return res.ok ? res.json() : null; })
           .catch(function () { return null; });
       };
-      membersReq = Promise.all([soft("{{ members_url }}"), soft("{{ results_url }}")])
-        .then(function (out) { members = out[0]; results = out[1]; return members; });
+      membersReq = Promise.all([soft("{{ members_url }}"), soft("{{ results_url }}"),
+                                soft("{{ cycle_url }}")])
+        .then(function (out) {
+          members = out[0]; results = out[1]; cycle = out[2]; return members;
+        });
     }
     return membersReq;
   }

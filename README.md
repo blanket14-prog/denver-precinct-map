@@ -626,3 +626,8 @@ House and congressional "last election" lines and By margin shading now use the
 `tools/build_senate_cycle.py` (Senate; runs without the precinct csv by reusing
 the stored 2024 presidential margins). Counts are unofficial SOS figures as of
 Nov 13, 2026, AP-called; re-run both with the certified abstract.
+
+v56: 2026 winners are treated as the members of record, with no "elect" notes or
+"unofficial" labels. SD26 is vacant: Jeff Bridges resigned Nov 30, 2026 to
+become treasurer, and a Democratic vacancy committee will fill it (the Senate
+cycle panel still counts it as a Democratic seat).

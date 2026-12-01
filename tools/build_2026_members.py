@@ -14,12 +14,10 @@ mandatory-recount margin.
 Rules for the member roster:
 - A seat whose winner is the person already in it keeps that person's display
   name, portrait and since-date untouched.
-- A seat changing hands gets the winner, no since-date (they have not taken
-  office yet) and a note saying when they do. The portrait is dropped, except
+- A seat changing hands gets the winner and no since-date. The portrait is dropped, except
   for a state representative moving to the Senate, whose House portrait is
   reused.
-- Jeff Bridges (SD26) was elected state treasurer; his seat goes to a Democratic
-  vacancy committee when he is sworn in on Jan 11, 2027.
+- SD26 is vacant: Jeff Bridges resigned Nov 30, 2026 to become treasurer.
 
 Run:  python3 tools/build_2026_members.py
 """
@@ -118,10 +116,11 @@ CONGRESS = {
     8: [("Manny Rutinel", "D", 160954), ("Gabe Evans", "R", 117709), ("Dave Wood", "L", 11268)],
 }
 
-SENATE_NOTES = {
-    "26": "Elected state treasurer; a Democratic vacancy committee fills the seat when he "
-          "takes that office on January 11, 2027.",
-}
+SENATE_NOTES = {}
+# Seats with nobody in them. The party is the one whose vacancy committee fills
+# the seat; the roster shows no party until someone is appointed.
+VACANT = {"26": ("D", "Jeff Bridges resigned November 30, 2026 to become state treasurer; "
+                      "a Democratic vacancy committee will fill the seat.")}
 
 
 def fold(s):
@@ -168,7 +167,6 @@ def seat(chamber, d, name, party, start, note=None):
             for hd, hname in old_house.items():
                 if same_person(hname, name) and old_house_photos.get(hd):
                     leg["photos"]["senate"][k] = old_house_photos[hd]
-        note = note or "Takes office " + start + "."
         changes.append((chamber, d, cur[0] if cur else None, name))
     if note:
         row.append(note)
@@ -184,15 +182,19 @@ for d, rows in CONGRESS.items():
 for k, (name, party) in cyc["jan2027"].items():
     seat("senate", int(k), name, party, GA_START, SENATE_NOTES.get(k))
 
+for k, (party, note) in VACANT.items():
+    leg["senate"][k] = ["Vacant", "", note]
+    leg["since"]["senate"].pop(k, None)
+    leg["photos"]["senate"].pop(k, None)
+    cyc["jan2027"][k] = ["Vacant", party]
+json.dump(cyc, open(CYC, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+
 leg["source"] = ("Colorado General Assembly legislator directory, leg.colorado.gov, updated with "
                  "the winners of the November 2026 general election")
 leg["retrieved"] = "2026-11-30"
-leg["note"] = ("Members from January 2027: the winners of the November 2026 election (unofficial "
-               "until certified). Newly elected members take office January 11, 2027; Congress "
-               "January 3, 2027.")
+leg["note"] = "Members from January 2027: the winners of the November 2026 election."
 res["note"] = ("Last general election for each seat: November 2026 for every House and congressional "
-               "seat; November 2026 or 2024 for the Senate. 2026 results are AP-called and "
-               "unofficial until certified. Margin is winner minus runner-up as a share of all votes "
+               "seat; November 2026 or 2024 for the Senate. Margin is winner minus runner-up as a share of all votes "
                "cast in the race.")
 
 json.dump(leg, open(LEG, "w", encoding="utf-8"), ensure_ascii=False, indent=None, separators=(",", ":"))

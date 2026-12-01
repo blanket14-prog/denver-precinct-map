@@ -84,14 +84,12 @@ for d, rows in R2026.items():
     if d in SPECIAL:
         res["senate"][str(d)]["special"] = True
 res["note"] = ("Last general election for each seat: November 2024 for every House and congressional "
-               "seat; November 2026 or 2024 for the Senate (2026 Senate results are AP-called and "
-               "unofficial until certified Nov 30, 2026). Margin is winner minus runner-up as a share "
+               "seat; November 2026 or 2024 for the Senate. Margin is winner minus runner-up as a share "
                "of all votes cast in the race.")
 json.dump(res, open(rp, "w"), separators=(",", ":"), ensure_ascii=False)
 
 cycle = {"as_of": "2026-11-30", "up": {}, "jan2027": {}, "pres2024": pres,
-         "note": "Senators elected Nov 2026 take office in January 2027. 2026 results unofficial "
-                 "until certified Nov 30, 2026."}
+         "note": "Holders from January 2027."}
 for d in range(1, 36):
     k = str(d)
     regular_2026 = d in R2026 and d not in SPECIAL
@@ -100,7 +98,8 @@ for d in range(1, 36):
         w = R2026[d][0]
         cycle["jan2027"][k] = [w[0], w[1]]
     else:
-        cycle["jan2027"][k] = mem["senate"][k][:2]
+        row = mem["senate"][k]
+        cycle["jan2027"][k] = ["Vacant", "D"] if row[0] == "Vacant" else row[:2]
 json.dump(cycle, open(os.path.join(OUT, "senate_cycle.json"), "w"), separators=(",", ":"), ensure_ascii=False)
 c = collections.Counter((v[1], cycle["up"][k]) for k, v in cycle["jan2027"].items())
 print("Jan 2027:", collections.Counter(v[1] for v in cycle["jan2027"].values()), dict(c))

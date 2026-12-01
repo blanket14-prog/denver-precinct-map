@@ -795,9 +795,6 @@
       return;
     }
     var row = members && members[chamber] && members[chamber][String(d)];
-    // Elected in November 2026 but not yet sworn in.
-    if (row && /^Takes office /.test(row[2] || ""))
-      document.getElementById("dWhoLbl").textContent = "Member-elect";
     if (!row) {
       who.textContent = "—";
       noteEl.hidden = true;
@@ -881,7 +878,7 @@
         ? lead.toLocaleString() + (lead === 1 ? " vote" : " votes")
         : r.margin.toFixed(1) + " points";
       text = "Won by " + by + " over " + r.runner + ", " + r.year +
-             (r.year === 2026 ? " (unofficial)" : "");
+             "";
     }
     document.getElementById("dElect").textContent = text;
 
@@ -894,6 +891,9 @@
       noteEl.hidden = false;
     } else if (r.special) {
       noteEl.textContent = "Special election for the rest of the term, after an appointment.";
+      noteEl.hidden = false;
+    } else if (row && row[0] === "Vacant") {
+      noteEl.textContent = r.winner + " won it; the seat is now vacant.";
       noteEl.hidden = false;
     } else if (row && surname(row[0]) !== surname(r.winner)) {
       noteEl.textContent = r.winner + " won it; " + row[0] +
@@ -1124,10 +1124,9 @@
     mlegend.hidden = shadeMode !== "margin";
     if (!mlegend.hidden) {
       document.getElementById("mfoot").textContent = {
-        house: "Last general election: November 2026 for every House seat (unofficial until certified).",
-        senate: "Last general election: November 2026 for 21 Senate seats (unofficial until " +
-                "certified), 2024 for the other 14.",
-        congress: "Last general election: November 2026 for all eight seats (unofficial until certified).",
+        house: "Last general election: November 2026 for every House seat.",
+        senate: "Last general election: November 2026 for 21 Senate seats, 2024 for the other 14.",
+        congress: "Last general election: November 2026 for all eight seats.",
         counties: "2024 presidential vote in each county, Harris against Trump."
       }[chamber];
     }
@@ -1212,7 +1211,7 @@
     foot.className = "foot";
     foot.textContent = "Pres. D/R + points (right): how the district voted for president in 2024, " +
       "not the senator's own race, which is the \"won by\" line under each name. " +
-      "Holders as of January 2027; 2026 results unofficial until certified.";
+      "Holders as of January 2027.";
     tg.appendChild(foot);
   }
   document.getElementById("targets").addEventListener("click", function (e) {

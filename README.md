@@ -610,3 +610,19 @@ statewide view (data/denver_outline.geojson).
 v54: the flip-target list labels the right-hand number "Pres." (the district's 2024
 presidential margin) so it is not read as the senator's own race margin, and the
 Senate card says "district voted Harris +0.7 for president in 2024".
+
+## Members from January 2027 (v55)
+
+The statewide pages now show who holds each seat after the November 2026
+election: all 65 House seats, 35 Senate seats and the eight congressional
+seats (House 49 D / 16 R, Senate 24 D / 11 R, Congress 7 D / 1 R). Anyone new
+to a seat carries a "Takes office January 11, 2027" note (Congress: January 3)
+in place of an in-seat-since date and has no portrait yet; representatives
+moving to the Senate keep their House portrait. Jeff Bridges stays in SD26 with
+a note that he becomes treasurer and a vacancy committee fills the seat.
+
+House and congressional "last election" lines and By margin shading now use the
+2026 races. Built by `tools/build_2026_members.py` (House and Congress) and
+`tools/build_senate_cycle.py` (Senate; runs without the precinct csv by reusing
+the stored 2024 presidential margins). Counts are unofficial SOS figures as of
+Nov 13, 2026, AP-called; re-run both with the certified abstract.

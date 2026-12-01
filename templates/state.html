@@ -795,6 +795,9 @@
       return;
     }
     var row = members && members[chamber] && members[chamber][String(d)];
+    // Elected in November 2026 but not yet sworn in.
+    if (row && /^Takes office /.test(row[2] || ""))
+      document.getElementById("dWhoLbl").textContent = "Member-elect";
     if (!row) {
       who.textContent = "—";
       noteEl.hidden = true;
@@ -1121,10 +1124,10 @@
     mlegend.hidden = shadeMode !== "margin";
     if (!mlegend.hidden) {
       document.getElementById("mfoot").textContent = {
-        house: "Last general election: November 2024 for every House seat.",
+        house: "Last general election: November 2026 for every House seat (unofficial until certified).",
         senate: "Last general election: November 2026 for 21 Senate seats (unofficial until " +
-                "certified Nov 30), 2024 for the other 14.",
-        congress: "Last general election: November 2024 for all eight seats.",
+                "certified), 2024 for the other 14.",
+        congress: "Last general election: November 2026 for all eight seats (unofficial until certified).",
         counties: "2024 presidential vote in each county, Harris against Trump."
       }[chamber];
     }
@@ -1209,7 +1212,7 @@
     foot.className = "foot";
     foot.textContent = "Pres. D/R + points (right): how the district voted for president in 2024, " +
       "not the senator's own race, which is the \"won by\" line under each name. " +
-      "Holders as of January 2027; 2026 results unofficial until Nov 30.";
+      "Holders as of January 2027; 2026 results unofficial until certified.";
     tg.appendChild(foot);
   }
   document.getElementById("targets").addEventListener("click", function (e) {

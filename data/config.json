@@ -3,7 +3,7 @@
   "sections": {
     "districts": true,
     "elections": true,
-    "returns": true,
+    "returns": false,
     "demographics": true,
     "basemap": true,
     "boundaries": true,

@@ -650,3 +650,6 @@ its School Board and City Council district (405 of 406 inside; the one miss is
 
 Also in v57: the statewide card checks for a vacant seat first, and the leftover
 "takes office in January 2027" note is gone.
+
+v58: the Ballot Returns section is switched off in data/config.json, so the panel
+hides it and returns.json is served empty. Turn it back on from /admin.

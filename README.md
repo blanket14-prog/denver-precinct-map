@@ -669,3 +669,5 @@ Manual HS/MS stay stacked at every zoom). A "Show: All schools / High schools
 only" menu sits under the Schools row; share links carry it (layer bit 2048).
 
 v61: School Board Elections section hidden (config sections.elections false).
+
+v62: panel regrouped. Search and a two-menu district picker (type + number) sit together at the top; a "Show on map" heading separates the layer sections. The five old district menus remain hidden behind the picker so share links and Reset work unchanged.

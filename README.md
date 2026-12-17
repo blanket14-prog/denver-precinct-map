@@ -667,3 +667,5 @@ v60: school dots never overlap. Dots that would touch at the current zoom are
 stacked in a short column centred on their real spot (shared campuses such as
 Manual HS/MS stay stacked at every zoom). A "Show: All schools / High schools
 only" menu sits under the Schools row; share links carry it (layer bit 2048).
+
+v61: School Board Elections section hidden (config sections.elections false).

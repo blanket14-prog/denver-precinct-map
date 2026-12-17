@@ -2,7 +2,7 @@
   "_note": "Which parts of the map are public. Everything true means the full map. The server filters the data it serves to match, so anything switched off is not downloadable, not merely hidden. Edit here and redeploy, or build it on /admin and paste the result.",
   "sections": {
     "districts": true,
-    "elections": true,
+    "elections": false,
     "returns": false,
     "demographics": true,
     "basemap": true,

@@ -662,3 +662,8 @@ the seat (data/officials.json, as of Dec 17, 2026; edit it after an appointment
 or election). Clicking a number still selects the precinct under it. School
 districts are now taken from where each dot sits on the map's own boundaries
 (Lake Middle School: Council 3, not 1 as the source page had it).
+
+v60: school dots never overlap. Dots that would touch at the current zoom are
+stacked in a short column centred on their real spot (shared campuses such as
+Manual HS/MS stay stacked at every zoom). A "Show: All schools / High schools
+only" menu sits under the Schools row; share links carry it (layer bit 2048).

@@ -110,6 +110,11 @@
   .btnrow button:hover{border-color:var(--accent-soft);background:var(--wash)}
   .btnrow button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 
+  .subopt{display:flex;align-items:center;gap:8px;margin:2px 0 6px 26px}
+  .subopt[hidden]{display:none}
+  .subopt label{font-size:12px;color:#48525f}
+  .subopt select{padding:3px 6px;font-size:12.5px;font-family:inherit;color:var(--ink);
+    border:1px solid var(--line);border-radius:5px;background:#fbfcfd;cursor:pointer}
   .dist{display:grid;grid-template-columns:88px 1fr;gap:5px 8px;align-items:center}
   .dist label{font-size:12px;color:#48525f}
   .dist select{
@@ -607,7 +612,8 @@
 
     if (schoolsLayer && map.hasLayer(schoolsLayer)) {
       rows.push('<i class="dot" style="background:' + SCHOOL_COLOR + '"></i>' +
-                "<span>Schools (DPS)</span>");
+                "<span>" + (schoolsHSOnly ? "High schools (DPS)" : "Schools (DPS)") +
+                "</span>");
     }
 
     if (layers && map.hasLayer(layers)) {
@@ -1501,6 +1507,10 @@
   map.getPane("schoolLabels").style.pointerEvents = "none";
   var schoolsLayer = L.layerGroup();
   var schoolLabels = L.layerGroup();
+  // Each school: its true spot, its dot and its name. Several schools share
+  // one campus (Manual HS and MS, the DSST pairs) and so share coordinates.
+  var schoolEntries = [];
+  var schoolsHSOnly = false;
   var schoolsReady = shown("boundaries", "schools")
     ? fetch("{{ schools_url }}")
         .then(function (res) {
@@ -1512,16 +1522,15 @@
             var tip = "<b>" + esc(sc.name) + "</b><br>" +
               (sc.hs ? "High school &middot; " : "") +
               "School Board " + esc(sc.board) + " &middot; Council " + esc(sc.council);
-            L.circleMarker([sc.lat, sc.lng], {
+            var dot = L.circleMarker([sc.lat, sc.lng], {
               pane: "schools",
               radius: sc.hs ? 6 : 4.5,
               color: "#fff",
               weight: 1.5,
               fillColor: sc.hs ? "#9a3412" : SCHOOL_COLOR,
               fillOpacity: 1
-            }).bindTooltip(tip, { direction: "top", offset: [0, -5] })
-              .addTo(schoolsLayer);
-            L.marker([sc.lat, sc.lng], {
+            }).bindTooltip(tip, { direction: "top", offset: [0, -5] });
+            var name = L.marker([sc.lat, sc.lng], {
               icon: L.divIcon({
                 className: "",
                 html: '<span class="dlabel small school" style="color:' +
@@ -1531,14 +1540,115 @@
               pane: "schoolLabels",
               interactive: false,
               keyboard: false
-            }).addTo(schoolLabels);
+            });
+            schoolEntries.push({ sc: sc, at: L.latLng(sc.lat, sc.lng), dot: dot, name: name,
+                                 r: sc.hs ? 6 : 4.5 });
+            // While the white hover card is open, hide this school's printed
+            // name so it is not shown twice.
+            dot.on("tooltipopen", function () {
+              var el = name.getElement(); if (el) el.style.visibility = "hidden";
+            });
+            dot.on("tooltipclose", function () {
+              var el = name.getElement(); if (el) el.style.visibility = "";
+            });
           });
+          applySchoolFilter();
           syncLabels();
         })
         .catch(function (err) {
           console.error("[precinct-map] schools unavailable: " + err.message);
         })
     : Promise.resolve();
+
+  // ---- keep school dots from covering each other -----------------------
+  // Dots that would touch at the current zoom are gathered into one group and
+  // stacked in a short north-to-south column centred on where they really
+  // are, a dot's width apart, so every school shows and its name sits beside
+  // it like a list. Worked out again on every zoom, in screen pixels, so the
+  // stacks open as you zoom in and only stay stacked where schools truly
+  // share a building. Groups that would touch after stacking are merged and
+  // stacked again until nothing overlaps.
+  var SCHOOL_GAP = 1;   // px of clear space between stacked dots
+  function layoutSchools() {
+    var shown = schoolEntries.filter(function (e) { return schoolLayerHas(e); });
+    if (!shown.length) return;
+    var z = map.getZoom();
+    // Zoomed out over the whole city the dots shrink, so they can stay close
+    // to where the schools are instead of piling into long columns.
+    var k = z >= 14 ? 1 : z >= 13 ? 0.8 : z >= 12 ? 0.6 : 0.45;
+    shown.forEach(function (e, i) {
+      e.p = map.project(e.at, z); e.g = i;
+      e.r = (e.sc.hs ? 6 : 4.5) * k;
+      e.dot.setRadius(e.r);
+      e.dot.setStyle({ weight: k < 0.7 ? 1 : 1.5 });
+    });
+    var groups = shown.map(function (e) { return [e]; });
+    function size(e) { return e.r + (k < 0.7 ? 1 : 1.5); }   // radius plus the white ring
+    function place(g) {
+      g.sort(function (a, b) {
+        return (a.p.y - b.p.y) || ((b.sc.hs ? 1 : 0) - (a.sc.hs ? 1 : 0)) ||
+               (a.sc.name < b.sc.name ? -1 : 1);
+      });
+      var cx = 0, cy = 0;
+      g.forEach(function (e) { cx += e.p.x; cy += e.p.y; });
+      cx /= g.length; cy /= g.length;
+      var h = 0;
+      g.forEach(function (e, i) { h += 2 * size(e) + (i ? SCHOOL_GAP : 0); });
+      var y = cy - h / 2;
+      g.forEach(function (e) {
+        e.q = L.point(cx, y + size(e));
+        y += 2 * size(e) + SCHOOL_GAP;
+      });
+    }
+    groups.forEach(place);
+    for (var pass = 0; pass < 1000; pass++) {
+      var merged = false;
+      outer:
+      for (var a = 0; a < groups.length; a++) {
+        for (var b = a + 1; b < groups.length; b++) {
+          for (var i = 0; i < groups[a].length; i++) {
+            for (var j = 0; j < groups[b].length; j++) {
+              var ea = groups[a][i], eb = groups[b][j];
+              if (ea.q.distanceTo(eb.q) < size(ea) + size(eb) + SCHOOL_GAP - 0.01) {
+                groups[a] = groups[a].concat(groups[b]);
+                groups.splice(b, 1);
+                place(groups[a]);
+                merged = true;
+                break outer;
+              }
+            }
+          }
+        }
+      }
+      if (!merged) break;
+    }
+    shown.forEach(function (e) {
+      var ll = map.unproject(e.q, z);
+      e.dot.setLatLng(ll);
+      e.name.setLatLng(ll);
+    });
+  }
+  function schoolLayerHas(e) { return !schoolsHSOnly || e.sc.hs; }
+  // "All schools" or "High schools only": dots and names come and go together.
+  function applySchoolFilter() {
+    schoolEntries.forEach(function (e) {
+      var on = schoolLayerHas(e);
+      if (on) { schoolsLayer.addLayer(e.dot); schoolLabels.addLayer(e.name); }
+      else { schoolsLayer.removeLayer(e.dot); schoolLabels.removeLayer(e.name); }
+    });
+    layoutSchools();
+    var sel = document.getElementById("schoolKind");
+    if (sel) sel.value = schoolsHSOnly ? "hs" : "all";
+  }
+  function setSchoolsHS(on) {
+    if (schoolsHSOnly === !!on) return;
+    schoolsHSOnly = !!on;
+    applySchoolFilter();
+    syncLabels();
+    if (typeof syncActive === "function") syncActive();
+  }
+  map.on("zoomend", function () { if (map.hasLayer(schoolsLayer)) layoutSchools(); });
+  map.on("layeradd", function (ev) { if (ev.layer === schoolsLayer) layoutSchools(); });
 
   var DISTRICT_LAYERS = [
     { key: "council", label: "City Council", color: "#0f766e" },
@@ -1652,6 +1762,26 @@
 
       if (shown("boundaries", "schools")) {
         addOverlay(schoolsLayer, "Schools (DPS)", SCHOOL_COLOR, null, true);
+        // All schools or just the high schools, under the Schools row and
+        // only while the dots are on.
+        (function () {
+          var host = document.getElementById("overlayRows");
+          var wrap = document.createElement("div");
+          wrap.className = "subopt";
+          wrap.innerHTML = '<label for="schoolKind">Show</label>' +
+            '<select id="schoolKind"><option value="all">All schools</option>' +
+            '<option value="hs">High schools only</option></select>';
+          host.appendChild(wrap);
+          var sel = wrap.querySelector("select");
+          sel.value = schoolsHSOnly ? "hs" : "all";
+          sel.addEventListener("change", function () {
+            setSchoolsHS(sel.value === "hs");
+            track("school_filter", { kind: sel.value });
+          });
+          function vis() { wrap.hidden = !map.hasLayer(schoolsLayer); }
+          vis();
+          map.on("layeradd layerremove", vis);
+        })();
       }
 
       // last in the list: a display treatment rather than a boundary
@@ -2274,7 +2404,9 @@
       getOn: function () { return showDistrictLabels; },
       setOn: function (v) { showDistrictLabels = v; } },
     // Schools: off unless set, so links made before v57 open without dots.
-    { bit: 1024, get: function () { return schoolsLayer; } }
+    { bit: 1024, get: function () { return schoolsLayer; } },
+    { bit: 2048, getOn: function () { return schoolsHSOnly; },
+                 setOn: function (on) { setSchoolsHS(on); } }
   ];
   // NB: the filter selectors key off the precinct property names
   // (school_board), while the overlay layers key off the layer names

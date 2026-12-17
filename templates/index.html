@@ -230,6 +230,11 @@
   }
   .dlabel.small{font-size:13px;font-weight:700;letter-spacing:0;
     -webkit-text-stroke-width:3.5px}
+  .leaflet-marker-icon.leaflet-interactive .dlabel{cursor:help}
+  .who-tip{font-size:12.5px;line-height:1.35}
+  /* School names sit to the right of their dot rather than on it. */
+  .dlabel.school{transform:translate(9px,-50%);font-size:12px;font-weight:650;
+    -webkit-text-stroke-width:3px}
   @media (max-width:700px){
     .dlabel{font-size:24px;-webkit-text-stroke-width:4px}
     .dlabel.small{font-size:12px;-webkit-text-stroke-width:3px}
@@ -1484,9 +1489,18 @@
   // shared link restores layers as soon as the districts land, and the dots
   // fill in whenever their own file arrives.
   var SCHOOL_COLOR = "#ea580c";
+  // Names appear at street level, a step past the precinct numbers (14), so
+  // the two sets of text do not arrive together.
+  var SCHOOL_LABEL_ZOOM = 15;
   map.createPane("schools");
   map.getPane("schools").style.zIndex = 455;
+  map.createPane("schoolLabels");
+  // Above the precinct and district numbers (460), so a name is never
+  // printed under one.
+  map.getPane("schoolLabels").style.zIndex = 465;
+  map.getPane("schoolLabels").style.pointerEvents = "none";
   var schoolsLayer = L.layerGroup();
+  var schoolLabels = L.layerGroup();
   var schoolsReady = shown("boundaries", "schools")
     ? fetch("{{ schools_url }}")
         .then(function (res) {
@@ -1507,7 +1521,19 @@
               fillOpacity: 1
             }).bindTooltip(tip, { direction: "top", offset: [0, -5] })
               .addTo(schoolsLayer);
+            L.marker([sc.lat, sc.lng], {
+              icon: L.divIcon({
+                className: "",
+                html: '<span class="dlabel small school" style="color:' +
+                      (sc.hs ? "#7c2d12" : "#9a3412") + '">' + esc(sc.name) + "</span>",
+                iconSize: null
+              }),
+              pane: "schoolLabels",
+              interactive: false,
+              keyboard: false
+            }).addTo(schoolLabels);
           });
+          syncLabels();
         })
         .catch(function (err) {
           console.error("[precinct-map] schools unavailable: " + err.message);
@@ -1533,8 +1559,22 @@
     });
   }
 
-  var districtsReady = fetch("{{ districts_url }}")
-    .then(function (res) {
+  // Who holds each City Council and School Board seat, for the district
+  // numbers' hover cards. Kept in its own small file so an appointment or an
+  // election is a one-line edit. Missing or late, the numbers simply have no
+  // card.
+  var OFFICIALS = {};
+  var officialsReady = fetch("{{ officials_url }}")
+    .then(function (res) { return res.ok ? res.json() : {}; })
+    .then(function (doc) { OFFICIALS = doc || {}; })
+    .catch(function () {});
+  var OFFICE = { council: "City Council District ", school: "School Board District " };
+
+  var districtsReady = Promise.all([
+      fetch("{{ districts_url }}"), officialsReady
+    ])
+    .then(function (out) {
+      var res = out[0];
       if (!res.ok) throw new Error("HTTP " + res.status + " loading districts.geojson");
       return res.json();
     })
@@ -1580,12 +1620,30 @@
           var p = f.properties || {};
           if (p.kind !== "label" || p.layer !== d.key) return;
           var c = f.geometry.coordinates;
-          parts.push(L.marker([c[1], c[0]], {
+          var who = OFFICIALS[d.key] && OFFICIALS[d.key][String(p.district)];
+          var mk = L.marker([c[1], c[0]], {
             icon: districtLabel(p.district, d.color, d.small),
             pane: "districtLabels",
-            interactive: false,
+            interactive: !!who,
             keyboard: false
-          }));
+          });
+          if (who) {
+            mk.bindTooltip(esc(OFFICE[d.key] + p.district) + "<br><b>" + esc(who.name) +
+                           "</b>" + (who.note ? "<br>" + esc(who.note) : ""),
+                           { direction: "top", offset: [0, -18], className: "who-tip" });
+            // The number now catches the pointer, so a click on it still has
+            // to reach the precinct underneath, as it did before.
+            mk.on("click", function (e) {
+              var f2 = precinctAt(e.latlng.lat, e.latlng.lng);
+              var lyr = f2 && byNumber[f2.props.precinct];
+              if (!lyr) return;
+              resetDistrictMenus();
+              clearSelection();
+              selectLayer(lyr);
+              collapseOnMapUse();
+            });
+          }
+          parts.push(mk);
         });
 
         d.layer = L.layerGroup(parts);
@@ -2083,6 +2141,42 @@
     // carrying its own number, so it keeps working through the zooms where
     // only the big ones are labelled.
     map.getContainer().classList.toggle("pnum-on", wantPrecincts && zoom >= 14);
+
+    var wantSchools = map.hasLayer(schoolsLayer) && zoom >= SCHOOL_LABEL_ZOOM;
+    if (wantSchools && !map.hasLayer(schoolLabels)) map.addLayer(schoolLabels);
+    else if (!wantSchools && map.hasLayer(schoolLabels)) map.removeLayer(schoolLabels);
+
+    // Where a school name and a precinct number land on the same spot, the
+    // name wins and that number steps aside; hovering the precinct still
+    // shows it. Measured on the next frame, once a zoom has finished moving
+    // every label into place, and only at these zooms.
+    if (wantSchools && wantPrecincts) requestAnimationFrame(clearSchoolNames);
+  }
+
+  function clearSchoolNames() {
+    if (!map.hasLayer(schoolLabels) || !map.hasLayer(precinctLabels)) return;
+    {
+      var names = [];
+      schoolLabels.eachLayer(function (m) {
+        var el = m.getElement && m.getElement();
+        var span = el && el.firstChild;
+        if (span) names.push(span.getBoundingClientRect());
+      });
+      precinctLabels.eachLayer(function (m) {
+        var el = m.getElement && m.getElement();
+        if (!el || el.style.display === "none") return;
+        var span = el.firstChild || el;
+        var r = span.getBoundingClientRect();
+        for (var i = 0; i < names.length; i++) {
+          var n = names[i];
+          if (r.left < n.right + 2 && r.right > n.left - 2 &&
+              r.top < n.bottom && r.bottom > n.top) {
+            el.style.display = "none";
+            break;
+          }
+        }
+      });
+    }
   }
 
   // A share link can now turn these off, so the checkboxes have to be able

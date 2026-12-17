@@ -653,3 +653,12 @@ Also in v57: the statewide card checks for a vacant seat first, and the leftover
 
 v58: the Ballot Returns section is switched off in data/config.json, so the panel
 hides it and returns.json is served empty. Turn it back on from /admin.
+
+v59: school names show beside the dots from zoom 15, whenever Schools (DPS) is on.
+They are labels like the neighborhood names, so the Image download includes them.
+
+v59 also: hover a City Council or School Board district number to see who holds
+the seat (data/officials.json, as of Dec 17, 2026; edit it after an appointment
+or election). Clicking a number still selects the precinct under it. School
+districts are now taken from where each dot sits on the map's own boundaries
+(Lake Middle School: Council 3, not 1 as the source page had it).

@@ -13,11 +13,15 @@ with the same width-to-height ratio. Each point is mapped through that box.
 Drawing coordinates are rounded to 0.1, so a school can sit up to about 13 m
 from its geocoded spot, which is invisible at the zoom levels a dot is read.
 
-Checks before writing: every school must land inside Denver, and inside the
-School Board district and City Council district the source page assigned it
-(both maps dissolved from data/precincts.geojson). The build stops if more
-than 2 of the 406 checks fail, or any miss is farther than 25 m from the
-line, which would mean the conversion is wrong rather than a rounding hair.
+Districts come from the map itself: each school's School Board and City
+Council district is whichever district (dissolved from data/precincts.geojson)
+its dot falls in, so the tooltip always agrees with the lines on screen. The
+source page's own assignments are only a check on the conversion: the build
+stops if more than 2 of the 406 disagree, or any disagreement is farther than
+25 m from a line, which would mean the conversion is wrong. (One does
+disagree: the page put Lake Middle School in Council 1; its dot is 2 m inside
+Council 3, which is what the map shows.) Schools within 40 m of a district
+line are printed, since an address point that close could fall either way.
 
 Grade levels are not in the directory. "hs" follows the source page's rule:
 the name says High School, plus Northeast Early College, Career Education
@@ -71,22 +75,33 @@ for prop in ("school_board", "council"):
         groups.setdefault(str(p[prop]), []).append(g)
     districts[prop] = {k: unary_union(v) for k, v in groups.items()}
 
-out, misses = [], []
+out, misses, near = [], [], []
 for name, x, y, hs, board, council, *_ in SCHOOLS:
     lng, lat = to_lnglat(x, y)
     pt = Point(lng, lat)
     if not city.contains(pt):
         sys.exit("outside Denver: %s" % name)
-    for prop, want in (("school_board", board), ("council", council)):
-        poly = districts[prop][str(want)]
-        if not poly.contains(pt):
-            misses.append((name, prop, want, round(poly.distance(pt) * 100000)))
+    got = {}
+    for prop, said in (("school_board", board), ("council", council)):
+        inside = [k for k, poly in districts[prop].items() if poly.contains(pt)]
+        if len(inside) != 1:
+            sys.exit("%s is in %d %s districts" % (name, len(inside), prop))
+        got[prop] = int(inside[0])
+        if got[prop] != said:
+            misses.append((name, prop, said, got[prop],
+                           round(districts[prop][str(said)].distance(pt) * 85000)))
+        m = min(poly.distance(pt) * 85000 for k, poly in districts[prop].items()
+                if k != inside[0])
+        if m < 40:
+            near.append((name, prop, got[prop], round(m)))
     out.append({"name": name, "lat": round(lat, 6), "lng": round(lng, 6),
-                "hs": bool(hs), "board": board, "council": council})
+                "hs": bool(hs), "board": got["school_board"], "council": got["council"]})
 
 for m in misses:
-    print("near a line (m):", m)
-if len(misses) > 2 or any(m[3] > 25 for m in misses):
+    print("source page said %s %s %s, map says %s (%s m from its line)" % m)
+for n in near:
+    print("within 40 m of a %s line: %s (in %s, %s m)" % (n[1], n[0], n[2], n[3]))
+if len(misses) > 2 or any(m[4] > 25 for m in misses):
     sys.exit("too many district mismatches; the conversion is off")
 
 out.sort(key=lambda s: s["name"].lower())
@@ -98,4 +113,4 @@ doc = {"source": "DPS School Choice directory, pulled November 2026, placed by a
 json.dump(doc, open(os.path.join(DATA, "schools.json"), "w"), ensure_ascii=False,
           separators=(",", ":"))
 print(len(out), "schools,", sum(s["hs"] for s in out), "high schools,",
-      len(misses), "of", 2 * len(out), "district checks within rounding of a line")
+      len(misses), "of", 2 * len(out), "source assignments corrected from the map")

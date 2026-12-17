@@ -24,6 +24,7 @@
     "senate": true,
     "house": true,
     "nbhd": true,
+    "schools": true,
     "mask": true
   },
   "elections": {

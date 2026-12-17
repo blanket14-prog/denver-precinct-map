@@ -49,14 +49,14 @@ GEO_CACHE_MAX = 500
 # Shown in the map's bottom-right corner and returned by /healthz, so it is
 # obvious at a glance whether a browser is on the current deploy or a cached
 # copy. Bump this with every change that ships.
-APP_VERSION = "56"
+APP_VERSION = "57"
 
 DATA_FILES = ("precincts.geojson", "districts.geojson", "elections.json",
               "returns.json", "tracts.geojson", "demographics.json",
               "state_house.geojson", "state_senate.geojson", "state_congress.geojson",
               "state_counties.geojson", "state_rtd.geojson",
               "legislators.json", "results.json", "senate_cycle.json",
-              "denver_outline.geojson")
+              "denver_outline.geojson", "schools.json")
 
 CONFIG_FILE = "config.json"
 _config_cache = {}
@@ -164,6 +164,7 @@ def index():
             "index.html",
             data_url="/data/precincts.geojson?v=" + geojson_version("precincts.geojson"),
             districts_url="/data/districts.geojson?v=" + geojson_version("districts.geojson"),
+            schools_url="/data/schools.json?v=" + geojson_version("schools.json"),
             elections_url="/data/elections.json?v=" + geojson_version("elections.json"),
             returns_url="/data/returns.json?v=" + geojson_version("returns.json"),
             tracts_url="/data/tracts.geojson?v=" + geojson_version("tracts.geojson"),
@@ -321,6 +322,9 @@ def filter_payload(fname, doc):
             else:
                 feats.append(f)
         doc["features"] = feats
+    elif fname == "schools.json":
+        if not (section_on("boundaries") and visible("boundaries", "schools")):
+            return {"schools": []}
     elif fname == "precincts.geojson":
         FIELDS = {"voters": ("active", "inactive", "registered"),
                   "code": ("precinct_code",),

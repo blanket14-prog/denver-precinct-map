@@ -631,3 +631,22 @@ v56: 2026 winners are treated as the members of record, with no "elect" notes or
 "unofficial" labels. SD26 is vacant: Jeff Bridges resigned Nov 30, 2026 to
 become treasurer, and a Democratic vacancy committee will fill it (the Senate
 cycle panel still counts it as a Democratic seat).
+
+## Schools (v57)
+
+A "Schools (DPS)" checkbox under Boundaries puts a dot on every listing in the
+DPS School Choice directory (203 schools, pulled November 2026, placed by
+address); high schools are larger and darker. Hover or tap a dot for the name,
+School Board district (April 2024 map) and City Council district. Off by
+default; share links carry it as layer bit 1024, so older links open without
+dots. /admin can switch it off, and then schools.json is served empty.
+
+Built by `tools/build_schools.py` from the District Size Options page made for
+the DPS Board expansion bill. That page stores schools as points in its own
+map drawing, which is a linear scale of Denver's bounding box, so the builder
+maps them back to latitude and longitude and checks every school against both
+its School Board and City Council district (405 of 406 inside; the one miss is
+3 m over a line, from rounding). Grade levels are not in the directory.
+
+Also in v57: the statewide card checks for a vacant seat first, and the leftover
+"takes office in January 2027" note is gone.

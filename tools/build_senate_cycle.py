@@ -22,7 +22,7 @@ import csv, collections, json, os, sys
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 SPECIAL = {17, 21, 29, 31}
 
-# district: [(name, party, votes), ...] winner first.  None votes = unopposed.
+# district: [(name, party, votes), ...] winner first.  One entry = unopposed.
 R2026 = {
     1:  [("Byron Pelton", "R", 48251), ("Jamie Jeffery", "D", 22752)],
     3:  [("Aaron Gutierrez", "D", 36975), ("Dana Charles", "R", 30990)],

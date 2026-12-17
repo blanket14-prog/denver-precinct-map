@@ -877,23 +877,18 @@
       var by = r.margin < 1
         ? lead.toLocaleString() + (lead === 1 ? " vote" : " votes")
         : r.margin.toFixed(1) + " points";
-      text = "Won by " + by + " over " + r.runner + ", " + r.year +
-             "";
+      text = "Won by " + by + " over " + r.runner + ", " + r.year;
     }
     document.getElementById("dElect").textContent = text;
 
     // In a dozen seats the winner has since resigned and an appointee holds
     // the seat. Say whose margin this is rather than lending it to them.
     var row = members && members[chamber] && members[chamber][String(d)];
-    if (r.year === 2026 && row && surname(row[0]) !== surname(r.winner)) {
-      noteEl.textContent = r.winner + " takes office in January 2027." +
-                           (r.special ? " Special election for the rest of the term." : "");
+    if (row && row[0] === "Vacant") {
+      noteEl.textContent = r.winner + " won it; the seat is now vacant.";
       noteEl.hidden = false;
     } else if (r.special) {
       noteEl.textContent = "Special election for the rest of the term, after an appointment.";
-      noteEl.hidden = false;
-    } else if (row && row[0] === "Vacant") {
-      noteEl.textContent = r.winner + " won it; the seat is now vacant.";
       noteEl.hidden = false;
     } else if (row && surname(row[0]) !== surname(r.winner)) {
       noteEl.textContent = r.winner + " won it; " + row[0] +

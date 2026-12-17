@@ -209,6 +209,8 @@
   .rows input{margin:0;flex:none;accent-color:var(--accent);cursor:pointer}
   .rows .swatch{display:inline-block;width:16px;height:4px;border-radius:2px;flex:none}
   .rows .nosw{width:16px;flex:none}
+  .rows .swatch.dot{width:10px;height:10px;border-radius:50%;margin:0 3px;
+    box-shadow:0 0 0 1.5px #fff,0 0 0 2.5px rgba(0,0,0,.18)}
 
   .leaflet-control-zoom{border-radius:8px;border:1px solid var(--line);
     box-shadow:0 4px 16px rgba(20,30,45,.12);overflow:hidden}
@@ -259,6 +261,7 @@
                     box-shadow:0 0 0 1px rgba(0,0,0,.18)}
   .active-card .r i.line{height:0;border-radius:0;box-shadow:none;border-top-width:2.5px;
                          border-top-style:solid}
+  .active-card .r i.dot{border-radius:50%}
   @media (max-width:700px){.active-card{max-width:160px;font-size:11px}}
   .verbadge{background:rgba(255,255,255,.85);border-radius:3px;padding:1px 6px;
             font-size:10.5px;line-height:1.5;color:#7a828c;font-variant-numeric:tabular-nums;
@@ -597,6 +600,11 @@
                 " " + esc(filterVal) + "</span>");
     }
 
+    if (schoolsLayer && map.hasLayer(schoolsLayer)) {
+      rows.push('<i class="dot" style="background:' + SCHOOL_COLOR + '"></i>' +
+                "<span>Schools (DPS)</span>");
+    }
+
     if (layers && map.hasLayer(layers)) {
       rows.push(swatch(BASE.color, true) + "<span>Precinct lines</span>");
     }
@@ -716,7 +724,7 @@
   })();
 
   // Stands in for layerControl.addOverlay: one checkbox row per overlay.
-  function addOverlay(layer, label, color, hostId) {
+  function addOverlay(layer, label, color, hostId, dot) {
     var host = document.getElementById(hostId || "overlayRows");
     var row = document.createElement("label");
     var input = document.createElement("input");
@@ -730,7 +738,7 @@
     row.appendChild(input);
     var sw = document.createElement("span");
     if (color) {
-      sw.className = "swatch";
+      sw.className = dot ? "swatch dot" : "swatch";
       sw.style.background = color;
     } else {
       sw.className = "nosw";
@@ -1468,6 +1476,44 @@
   // is drawn once rather than twice (which would double its apparent weight).
   var maskLayer = null;
 
+  // ---- schools ---------------------------------------------------------
+  // Every listing in the DPS School Choice directory (203, November 2026),
+  // placed by address. Its own pane sits just above the district outlines and
+  // below their numbers, and unlike the outlines it takes the pointer, so a
+  // dot can be hovered or tapped for its name. Created empty right away: a
+  // shared link restores layers as soon as the districts land, and the dots
+  // fill in whenever their own file arrives.
+  var SCHOOL_COLOR = "#ea580c";
+  map.createPane("schools");
+  map.getPane("schools").style.zIndex = 455;
+  var schoolsLayer = L.layerGroup();
+  var schoolsReady = shown("boundaries", "schools")
+    ? fetch("{{ schools_url }}")
+        .then(function (res) {
+          if (!res.ok) throw new Error("HTTP " + res.status + " loading schools.json");
+          return res.json();
+        })
+        .then(function (doc) {
+          (doc.schools || []).forEach(function (sc) {
+            var tip = "<b>" + esc(sc.name) + "</b><br>" +
+              (sc.hs ? "High school &middot; " : "") +
+              "School Board " + esc(sc.board) + " &middot; Council " + esc(sc.council);
+            L.circleMarker([sc.lat, sc.lng], {
+              pane: "schools",
+              radius: sc.hs ? 6 : 4.5,
+              color: "#fff",
+              weight: 1.5,
+              fillColor: sc.hs ? "#9a3412" : SCHOOL_COLOR,
+              fillOpacity: 1
+            }).bindTooltip(tip, { direction: "top", offset: [0, -5] })
+              .addTo(schoolsLayer);
+          });
+        })
+        .catch(function (err) {
+          console.error("[precinct-map] schools unavailable: " + err.message);
+        })
+    : Promise.resolve();
+
   var DISTRICT_LAYERS = [
     { key: "council", label: "City Council", color: "#0f766e" },
     { key: "school",  label: "School Board", color: "#7c3aed" },
@@ -1545,6 +1591,10 @@
         d.layer = L.layerGroup(parts);
         if (shown("boundaries", d.key)) addOverlay(d.layer, d.label, d.color);
       });
+
+      if (shown("boundaries", "schools")) {
+        addOverlay(schoolsLayer, "Schools (DPS)", SCHOOL_COLOR, null, true);
+      }
 
       // last in the list: a display treatment rather than a boundary
       if (maskLayer && shown("boundaries", "mask")) {
@@ -2128,7 +2178,9 @@
       setOn: function (v) { showPrecinctLabels = v; } },
     { bit: 512, invert: true,
       getOn: function () { return showDistrictLabels; },
-      setOn: function (v) { showDistrictLabels = v; } }
+      setOn: function (v) { showDistrictLabels = v; } },
+    // Schools: off unless set, so links made before v57 open without dots.
+    { bit: 1024, get: function () { return schoolsLayer; } }
   ];
   // NB: the filter selectors key off the precinct property names
   // (school_board), while the overlay layers key off the layer names
@@ -3023,7 +3075,7 @@
       return Promise.resolve(p).then(function () {}, function () {});
     };
     Promise.all([precinctsReady, districtsReady, electionsReady, returnsReady,
-                 demoReady].map(settled))
+                 demoReady, schoolsReady].map(settled))
       .then(function () { pruneEmptySections(); syncActive(); });
   })();
 
